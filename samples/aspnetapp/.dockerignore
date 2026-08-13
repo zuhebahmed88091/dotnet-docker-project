@@ -1,7 +1,10 @@
 # directories
-**/bin/
-**/obj/
-**/out/
+**/bin
+**/obj
+**/.vs
+**/.vscode
+**/*.user
+.git
 
 # files
 Dockerfile*
