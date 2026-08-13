@@ -1,22 +1,25 @@
-# Learn about building .NET container images:
-# https://github.com/dotnet/dotnet-docker/blob/main/samples/README.md
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-ARG TARGETARCH
+# ---- Stage 1: Build ----
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /source
 
-# Copy project file and restore as distinct layers
-COPY --link aspnetapp/*.csproj .
-RUN dotnet restore -a $TARGETARCH
+COPY aspnetapp/*.csproj .
+RUN dotnet restore -a amd64
 
-# Copy source code and publish app
-COPY --link aspnetapp/. .
-RUN dotnet publish -a $TARGETARCH --no-restore -o /app
+COPY aspnetapp/. .
+RUN dotnet publish -a amd64 --no-restore -c Release -o /app
 
-
-# Runtime stage
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
-EXPOSE 8080
+# ---- Stage 2: Runtime ----
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
-COPY --link --from=build /app .
-USER $APP_UID
-ENTRYPOINT ["./aspnetapp"]
+
+# Use Microsoft's pre-built non-root user — don't create your own
+USER app
+
+COPY --from=build --chown=app:app /app .
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
+    CMD curl -f http://localhost:8080/Environment || exit 1
+
+ENTRYPOINT ["dotnet", "aspnetapp.dll"]
